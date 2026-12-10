@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Фокус — трекер задач</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #000;
+      --surface: #0a0a0a;
+      --fill: #141414;
+      --text: #f4f4f4;
+      --muted: #8d8d8d;
+      --line: #2a2a2a;
+      --line-strong: #3a3a3a;
+      --radius: 12px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body { margin: 0; min-height: 100%; }
+
+    body {
+      font-family: Inter, "Segoe UI", sans-serif;
+      color: var(--text);
+      background: var(--bg);
+      color-scheme: dark;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    main {
+      width: min(960px, calc(100% - 40px));
+      margin: 0 auto;
+      padding: 56px 0 32px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 24px;
+      margin-bottom: 40px;
+      padding-bottom: 24px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .mark {
+      margin: 0 0 10px;
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(32px, 4vw, 44px);
+      font-weight: 500;
+      letter-spacing: -0.04em;
+      line-height: 1.05;
+    }
+
+    .date {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+      text-align: right;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+    }
+
+    .timer-card { padding: 20px; }
+
+    .timer-card.flash { animation: flash 0.6s ease; }
+
+    @keyframes flash {
+      0% { border-color: #fff; }
+      100% { border-color: var(--line); }
+    }
+
+    .modes {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      padding: 3px;
+      background: var(--fill);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+
+    .modes button {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font: inherit;
+      font-weight: 500;
+      font-size: 13px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .modes button.active {
+      background: #fff;
+      color: #000;
+    }
+
+    .dial {
+      position: relative;
+      width: 232px;
+      height: 232px;
+      margin: 28px auto 12px;
+    }
+
+    .dial svg { width: 100%; height: 100%; display: block; }
+
+    .dial circle {
+      fill: none;
+      stroke-width: 3;
+      transform: rotate(-90deg);
+      transform-origin: 110px 110px;
+    }
+
+    .track { stroke: #262626; }
+
+    .progress {
+      stroke: #fff;
+      stroke-linecap: butt;
+      transition: stroke-dashoffset 0.25s linear;
+    }
+
+    .time-wrap {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    .time {
+      font-size: 52px;
+      font-weight: 500;
+      letter-spacing: -0.05em;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .phase {
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .controls {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+    }
+
+    button.primary, button.ghost, form button, .modes button, .check, .del {
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    button.primary, button.ghost {
+      font: inherit;
+      font-weight: 500;
+      font-size: 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      padding: 10px 18px;
+    }
+
+    button.primary {
+      border: 1px solid #fff;
+      background: #fff;
+      color: #000;
+      min-width: 112px;
+    }
+
+    button.primary:hover { background: #e8e8e8; border-color: #e8e8e8; }
+
+    button.ghost {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--line-strong);
+    }
+
+    button.ghost:hover { border-color: #6b6b6b; }
+
+    :focus-visible {
+      outline: 2px solid #fff;
+      outline-offset: 2px;
+    }
+
+    .hint {
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.5;
+      margin: 16px 0 0;
+    }
+
+    .tasks-card { padding: 20px; }
+
+    .tasks-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .tasks-head h2 {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 500;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .pct {
+      font-size: 32px;
+      font-weight: 500;
+      letter-spacing: -0.04em;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .count {
+      color: var(--muted);
+      font-size: 13px;
+      margin-top: 6px;
+      text-align: right;
+    }
+
+    .bar {
+      height: 2px;
+      background: #262626;
+      overflow: hidden;
+      margin-bottom: 20px;
+    }
+
+    .bar span {
+      display: block;
+      height: 100%;
+      width: 0;
+      background: #fff;
+      transition: width 0.35s ease;
+    }
+
+    form {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    input[type="text"] {
+      flex: 1;
+      min-width: 0;
+      background: var(--fill);
+      border: 1px solid var(--line);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 12px 14px;
+      font: inherit;
+      font-size: 15px;
+      outline: none;
+    }
+
+    input[type="text"]::placeholder { color: #6f6f6f; }
+
+    input[type="text"]:focus { border-color: #8a8a8a; }
+
+    form button {
+      border: 1px solid #fff;
+      background: #fff;
+      color: #000;
+      font: inherit;
+      font-weight: 500;
+      font-size: 14px;
+      border-radius: 8px;
+      padding: 0 16px;
+      cursor: pointer;
+    }
+
+    form button:hover { background: #e8e8e8; border-color: #e8e8e8; }
+
+    ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .empty {
+      color: var(--muted);
+      text-align: center;
+      padding: 40px 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      font-size: 14px;
+    }
+
+    .task {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      gap: 12px;
+      align-items: center;
+      padding: 12px 4px;
+      background: transparent;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .task:last-child { border-bottom: 0; }
+
+    .check {
+      width: 18px;
+      height: 18px;
+      border-radius: 4px;
+      border: 1px solid #5c5c5c;
+      background: transparent;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      padding: 0;
+      color: transparent;
+    }
+
+    .check:hover { border-color: #fff; }
+
+    .task.done .check {
+      background: #fff;
+      border-color: #fff;
+      color: #000;
+    }
+
+    .title {
+      font-size: 15px;
+      line-height: 1.4;
+      word-break: break-word;
+    }
+
+    .task.done .title {
+      color: var(--muted);
+      text-decoration: line-through;
+      text-decoration-thickness: 1px;
+    }
+
+    .del {
+      width: 32px;
+      height: 32px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 18px;
+      line-height: 1;
+    }
+
+    .del:hover { color: #fff; background: var(--fill); }
+
+    .site-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 16px;
+      margin-top: 48px;
+      padding-top: 20px;
+      border-top: 1px solid var(--line);
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .dev-index { color: var(--muted); }
+
+    .dev-name {
+      color: var(--text);
+      font-weight: 500;
+      letter-spacing: 0.04em;
+    }
+
+    @media (max-width: 760px) {
+      main { width: min(960px, calc(100% - 32px)); padding-top: 32px; }
+      header { flex-direction: column; align-items: flex-start; gap: 12px; margin-bottom: 28px; }
+      .date { text-align: left; }
+      .layout { grid-template-columns: 1fr; }
+      .dial { width: 208px; height: 208px; }
+      .time { font-size: 46px; }
+      .site-footer { flex-direction: column; gap: 6px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <p class="mark">Pomodoro</p>
+        <h1>Фокус и дела</h1>
+      </div>
+      <p class="date" id="today"></p>
+    </header>
+
+    <section class="layout">
+      <article class="card timer-card" id="timerCard">
+        <div class="modes" role="tablist">
+          <button type="button" id="modeFocus" class="active">Фокус 25</button>
+          <button type="button" id="modeBreak">Перерыв 5</button>
+        </div>
+        <div class="dial">
+          <svg viewBox="0 0 220 220" aria-hidden="true">
+            <circle class="track" cx="110" cy="110" r="96"></circle>
+            <circle class="progress" id="ring" cx="110" cy="110" r="96"></circle>
+          </svg>
+          <div class="time-wrap">
+            <div class="time" id="time">25:00</div>
+            <div class="phase" id="phase">Время фокуса</div>
+          </div>
+        </div>
+        <div class="controls">
+          <button type="button" class="primary" id="toggle">Старт</button>
+          <button type="button" class="ghost" id="reset">Сброс</button>
+        </div>
+        <p class="hint" id="hint">25 минут работы, затем 5 минут отдыха</p>
+      </article>
+
+      <article class="card tasks-card">
+        <div class="tasks-head">
+          <h2>Задачи</h2>
+          <div>
+            <div class="pct" id="pct">0%</div>
+            <div class="count" id="count">Нет задач</div>
+          </div>
+        </div>
+        <div class="bar" aria-hidden="true"><span id="bar"></span></div>
+        <form id="form">
+          <input id="input" type="text" maxlength="140" placeholder="Новая задача" autocomplete="off" aria-label="Новая задача">
+          <button type="submit">Добавить</button>
+        </form>
+        <ul id="list"></ul>
+      </article>
+    </section>
+
+    <footer class="site-footer">
+      <span class="dev-index">Индекс разработчика</span>
+      <span class="dev-name">Andreytso-Dev</span>
+    </footer>
+  </main>
+
+  <script>
+    const FOCUS = 25 * 60;
+    const BREAK = 5 * 60;
+    const KEY = "focus-tracker-v1";
+    const RADIUS = 96;
+    const CIRC = 2 * Math.PI * RADIUS;
+
+    const ring = document.getElementById("ring");
+    const timeEl = document.getElementById("time");
+    const phaseEl = document.getElementById("phase");
+    const hintEl = document.getElementById("hint");
+    const toggleBtn = document.getElementById("toggle");
+    const timerCard = document.getElementById("timerCard");
+    const listEl = document.getElementById("list");
+    const pctEl = document.getElementById("pct");
+    const countEl = document.getElementById("count");
+    const barEl = document.getElementById("bar");
+
+    ring.style.strokeDasharray = String(CIRC);
+
+    document.getElementById("today").textContent = new Date().toLocaleDateString("ru-RU", {
+      weekday: "long",
+      day: "numeric",
+      month: "long"
+    });
+
+    let audioCtx = null;
+    let state = load();
+
+    function defaultState() {
+      return {
+        tasks: [],
+        mode: "focus",
+        remaining: FOCUS,
+        running: false,
+        endsAt: null
+      };
+    }
+
+    function load() {
+      try {
+        const raw = localStorage.getItem(KEY);
+        if (!raw) return defaultState();
+        const data = JSON.parse(raw);
+        if (!Array.isArray(data.tasks)) data.tasks = [];
+        if (data.mode !== "focus" && data.mode !== "break") data.mode = "focus";
+        const full = data.mode === "focus" ? FOCUS : BREAK;
+        if (typeof data.remaining !== "number") data.remaining = full;
+        if (data.running && data.endsAt) {
+          const left = Math.ceil((data.endsAt - Date.now()) / 1000);
+          if (left <= 0) {
+            data.mode = data.mode === "focus" ? "break" : "focus";
+            data.remaining = data.mode === "focus" ? FOCUS : BREAK;
+            data.running = false;
+            data.endsAt = null;
+          } else {
+            data.remaining = left;
+          }
+        } else {
+          data.running = false;
+          data.endsAt = null;
+        }
+        return data;
+      } catch (err) {
+        return defaultState();
+      }
+    }
+
+    function save() {
+      localStorage.setItem(KEY, JSON.stringify(state));
+    }
+
+    function fullLength() {
+      return state.mode === "focus" ? FOCUS : BREAK;
+    }
+
+    function format(sec) {
+      const s = Math.max(0, sec);
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return String(m).padStart(2, "0") + ":" + String(r).padStart(2, "0");
+    }
+
+    function renderTimer() {
+      const full = fullLength();
+      const left = Math.max(0, Math.min(full, state.remaining));
+      const elapsed = 1 - left / full;
+      ring.style.strokeDashoffset = String(CIRC * (1 - elapsed));
+      timeEl.textContent = format(left);
+      const focus = state.mode === "focus";
+      phaseEl.textContent = focus ? "Время фокуса" : "Короткий перерыв";
+      hintEl.textContent = focus
+        ? "25 минут работы, затем 5 минут отдыха"
+        : "Пять минут, чтобы выдохнуть";
+      timerCard.classList.toggle("break", !focus);
+      document.getElementById("modeFocus").classList.toggle("active", focus);
+      document.getElementById("modeBreak").classList.toggle("active", !focus);
+      toggleBtn.textContent = state.running ? "Пауза" : "Старт";
+      document.title = "(" + format(left) + ") Фокус";
+    }
+
+    function renderTasks() {
+      const total = state.tasks.length;
+      const done = state.tasks.filter((t) => t.done).length;
+      const pct = total === 0 ? 0 : Math.round((done / total) * 100);
+      pctEl.textContent = pct + "%";
+      barEl.style.width = pct + "%";
+      countEl.textContent = total === 0 ? "Нет задач" : done + " из " + total;
+
+      listEl.replaceChildren();
+      if (total === 0) {
+        const li = document.createElement("li");
+        li.className = "empty";
+        li.textContent = "Список пуст — добавьте первую задачу";
+        listEl.appendChild(li);
+        return;
+      }
+
+      for (const task of state.tasks) {
+        const li = document.createElement("li");
+        li.className = "task" + (task.done ? " done" : "");
+
+        const check = document.createElement("button");
+        check.type = "button";
+        check.className = "check";
+        check.setAttribute("aria-label", task.done ? "Отметить невыполненной" : "Отметить выполненной");
+        check.setAttribute("aria-pressed", task.done ? "true" : "false");
+        check.innerHTML = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6.2 4.6 9 10 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        check.addEventListener("click", () => {
+          task.done = !task.done;
+          save();
+          renderTasks();
+        });
+
+        const title = document.createElement("span");
+        title.className = "title";
+        title.textContent = task.text;
+
+        const del = document.createElement("button");
+        del.type = "button";
+        del.className = "del";
+        del.setAttribute("aria-label", "Удалить");
+        del.textContent = "×";
+        del.addEventListener("click", () => {
+          state.tasks = state.tasks.filter((t) => t.id !== task.id);
+          save();
+          renderTasks();
+        });
+
+        li.append(check, title, del);
+        listEl.appendChild(li);
+      }
+    }
+
+    function beep() {
+      try {
+        audioCtx = audioCtx || new AudioContext();
+        const now = audioCtx.currentTime;
+        [0, 0.16].forEach((offset, i) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.value = i === 0 ? 660 : 880;
+          gain.gain.setValueAtTime(0.0001, now + offset);
+          gain.gain.exponentialRampToValueAtTime(0.08, now + offset + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.18);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + offset);
+          osc.stop(now + offset + 0.2);
+        });
+      } catch (err) {
+        /* sound is optional */
+      }
+    }
+
+    function finishSession() {
+      state.mode = state.mode === "focus" ? "break" : "focus";
+      state.remaining = fullLength();
+      state.running = false;
+      state.endsAt = null;
+      save();
+      renderTimer();
+      timerCard.classList.remove("flash");
+      void timerCard.offsetWidth;
+      timerCard.classList.add("flash");
+      beep();
+    }
+
+    function tick() {
+      if (!state.running || !state.endsAt) return;
+      const left = Math.ceil((state.endsAt - Date.now()) / 1000);
+      if (left <= 0) {
+        finishSession();
+        return;
+      }
+      if (left !== state.remaining) {
+        state.remaining = left;
+        renderTimer();
+      }
+    }
+
+    function start() {
+      if (state.remaining <= 0) state.remaining = fullLength();
+      state.running = true;
+      state.endsAt = Date.now() + state.remaining * 1000;
+      if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+      save();
+      renderTimer();
+    }
+
+    function pause() {
+      if (state.endsAt) {
+        state.remaining = Math.max(0, Math.ceil((state.endsAt - Date.now()) / 1000));
+      }
+      state.running = false;
+      state.endsAt = null;
+      save();
+      renderTimer();
+    }
+
+    function setMode(mode) {
+      if (state.mode === mode && !state.running) return;
+      state.mode = mode;
+      state.remaining = fullLength();
+      state.running = false;
+      state.endsAt = null;
+      save();
+      renderTimer();
+    }
+
+    document.getElementById("toggle").addEventListener("click", () => {
+      if (state.running) pause();
+      else start();
+    });
+
+    document.getElementById("reset").addEventListener("click", () => {
+      state.remaining = fullLength();
+      state.running = false;
+      state.endsAt = null;
+      save();
+      renderTimer();
+    });
+
+    document.getElementById("modeFocus").addEventListener("click", () => setMode("focus"));
+    document.getElementById("modeBreak").addEventListener("click", () => setMode("break"));
+
+    document.getElementById("form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const input = document.getElementById("input");
+      const text = input.value.trim();
+      if (!text) return;
+      state.tasks.push({
+        id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+        text: text,
+        done: false
+      });
+      input.value = "";
+      save();
+      renderTasks();
+      input.focus();
+    });
+
+    window.addEventListener("beforeunload", save);
+
+    renderTimer();
+    renderTasks();
+    setInterval(tick, 250);
+  </script>
+</body>
+</html>
